@@ -149,9 +149,23 @@ const path = require('node:path');
   await page.waitForFunction(() => editor.value.includes('普通粘贴'));
   assert.equal(await page.locator('#editor').inputValue(), '原文普通粘贴');
   const field = page.locator('#editor');
+  const headerOnly = '| 11 | 22 | 22 |\n| --- | :---: | ---: |';
+  const blankBody = '|  |  |  |';
+  await field.fill(headerOnly);
+  await field.press('Control+End');
+  await field.press('Enter');
+  assert.equal(await field.inputValue(), headerOnly + '\n' + blankBody);
+  await page.keyboard.insertText('阿萨德');
+  await field.press('End');
+  await field.press('Enter');
+  const firstRow = '|  |  | 阿萨德 |';
+  assert.equal(await field.inputValue(), [headerOnly, firstRow, blankBody].join('\n'));
+  await field.press('Control+z');
+  assert.equal(await field.inputValue(), headerOnly + '\n' + firstRow);
   await field.fill('Intro');
   await field.press('Control+End');
   await menuClick('#tableBtn');
+  assert.equal(await field.inputValue(), 'Intro\n\n|  |\n| --- |\n|  |');
   for (const key of ['A', 'Tab', 'B', 'Enter', '1', 'Tab', '2', 'Enter', '4', 'Shift+Tab', '3']) {
     await page.keyboard.press(key);
   }

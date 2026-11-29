@@ -189,7 +189,7 @@
     <h3>链接</h3><pre>[显示文字](https://example.com)</pre>
     <p>列表行末按 Enter 续写；空项再按 Enter 结束。Shift+Enter 普通换行。Ctrl+Z 撤销。</p>
     <h3>表格</h3><pre>| 页码 | 本页要点 |\n| --- | --- |\n| P01 | 开场 |</pre>
-    <p>编辑 → 插入表格。输入表头，用 Tab 换格；在表头最后一格按 Tab 加一列。按 Enter 开始填第一行。</p>
+    <p>编辑 → 插入表格。输入表头，用 Tab 换格；在表头最后一格按 Tab 加一列。按 Enter 进入第一行正文。中间的 <code>---</code> 是分隔线，数据填在它下面。</p>
     <p>正文用 Tab / Shift+Tab 前后换格，Enter 到下一行同一列；在末行按 Enter 加一行。右键单元格可插入或删除行、列。Ctrl+Z 撤销。格内的竖线写作 <code>\|</code>。</p>
   </aside>
   </div>
@@ -659,7 +659,7 @@
   }
   const rowText = row => row.left + row.cells.join('|') + row.right;
 
-  function currentTable() {
+  function currentTable(allowDivider = false) {
     const text = editor.value, pos = editor.selectionStart;
     const lines = text.split('\n');
     const line = text.slice(0, pos).split('\n').length - 1;
@@ -671,7 +671,7 @@
       if (row && row.cells.every(cell => /^\s*:?-+:?\s*$/.test(cell))) break;
       if (!row && divider <= line) return null;
     }
-    if (!divider || divider === line) return null;
+    if (!divider || (divider === line && !allowDivider)) return null;
     const first = divider - 1, header = tableRow(lines[first]);
     if (!header || header.cells.length !== tableRow(lines[divider]).cells.length) return null;
     const start = first ? lines.slice(0, first).join('\n').length + 1 : 0;
@@ -759,7 +759,7 @@
     const before = text.slice(0, at);
     const gap = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
     const after = text.slice(at);
-    if (replaceEditorRange(at, at, gap + '|  |\n| --- |' + (after && !after.startsWith('\n\n') ? '\n' : ''))) {
+    if (replaceEditorRange(at, at, gap + '|  |\n| --- |\n|  |' + (after && !after.startsWith('\n\n') ? '\n' : ''))) {
       editor.setSelectionRange(at + gap.length + 2, at + gap.length + 2);
     }
   };
@@ -768,7 +768,7 @@
     if (event.key !== 'Tab' && (event.key !== 'Enter' || event.shiftKey)) return;
     const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
     if (selected.includes('\n') || tableRow(selected)) return;
-    const table = currentTable();
+    const table = currentTable(event.key === 'Enter');
     if (table && tableAction(table, event.key === 'Enter' ? 'down' : event.shiftKey ? 'prev' : 'next')) event.preventDefault();
   });
   editor.addEventListener('contextmenu', event => {
