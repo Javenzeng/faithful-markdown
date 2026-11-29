@@ -229,10 +229,23 @@ class LocalImageRenderer(mistune.HTMLRenderer):
         except OSError:
             return None
 
+class HeadingBlockParser(mistune.BlockParser):
+    def parse_method(self, match, state):
+        end = super().parse_method(match, state)
+        if not state.parent and match.lastgroup in ("atx_heading", "setex_heading"):
+            token = state.last_token()
+            if end and token and token["type"] == "heading":
+                start = match.start()
+                if match.lastgroup == "setex_heading":
+                    start -= len(token["text"])  # The underline follows the heading text.
+                token["attrs"]["id"] = f"source-{start}"
+        return end
+
+
 def render_markdown(content: str, base_dir: Path | None) -> str:
     renderer = LocalImageRenderer(base_dir)
-    markdown = mistune.create_markdown(
-        renderer=renderer,
-        plugins=["strikethrough", "table", "task_lists", "url"],
+    markdown = mistune.Markdown(
+        renderer=renderer, block=HeadingBlockParser(),
+        plugins=[mistune.import_plugin(name) for name in ("strikethrough", "table", "task_lists", "url")],
     )
     return markdown(content)

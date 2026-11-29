@@ -17,25 +17,41 @@ const path = require('node:path');
   assert.equal(await page.locator('#toolbar > button').count(), 2);
   await page.getByText('视图', { exact: true }).click();
   await page.getByText('设置', { exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.menu[open]').length === 1);
   assert.equal(await page.locator('.menu[open]').count(), 1);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.menu[open]').count(), 0);
-  await page.evaluate(() => {
+  const sample = '# 标题\nneedle NEEDLE\n' + '正文\n'.repeat(50) + '## 中段\n' + '正文\n'.repeat(50) + '## 末尾\nneedle';
+  await page.evaluate(sample => {
     window.pywebview = { api: {
-      render: async () => ({ ok: true, html: '<h1>标题</h1><p>needle NEEDLE</p>' + '<p>正文</p>'.repeat(100) + '<h2>末尾</h2><p>needle</p>' }),
+      render: async source => ({ ok: true, html: '<h1 id="source-0">标题</h1><p>needle NEEDLE</p>' + '<p>正文</p>'.repeat(50)
+        + `<h2 id="source-${source.indexOf('## 中段')}">中段</h2>` + '<p>正文</p>'.repeat(50) + `<h2 id="source-${source.indexOf('## 末尾')}">末尾</h2><p>needle</p>` }),
       set_dirty: async () => {},
     } };
-    applyDocument({ content: '# 标题\nneedle NEEDLE\n' + '正文\n'.repeat(100) + '## 末尾\nneedle', name: 'sample.md' });
-  });
-  await page.locator('#preview h2').waitFor();
-  await page.evaluate(async () => {
+    applyDocument({ content: sample, name: 'sample.md' });
+  }, sample);
+  await page.locator('#preview h2').first().waitFor();
+  await page.evaluate(async sample => {
     editor.scrollTop = editor.scrollHeight;
     previewPane.scrollTop = previewPane.scrollHeight;
-    applyDocument({ content: '# 标题\nneedle NEEDLE\n' + '正文\n'.repeat(100) + '## 末尾\nneedle', name: 'another.md' });
+    applyDocument({ content: sample, name: 'another.md' });
     await new Promise(requestAnimationFrame);
     editor.focus();
-  });
+  }, sample);
   assert.deepEqual(await page.evaluate(() => [editor.scrollTop, previewPane.scrollTop, editor.selectionStart]), [0, 0, 0]);
+  await page.evaluate(() => editor.setSelectionRange(2, 4, 'backward'));
+  await page.locator('#preview h2').first().evaluate(el => el.scrollIntoView({ block: 'start' }));
+  await page.waitForFunction(() => Math.abs(editor.scrollTop - 52 * parseFloat(getComputedStyle(editor).lineHeight)) < 5);
+  await page.locator('#previewPane').hover();
+  await page.mouse.wheel(0, 9000);
+  await page.waitForFunction(() => editor.scrollTop >= editor.scrollHeight - editor.clientHeight - 1);
+  assert.deepEqual(await page.evaluate(() => [
+    editor.selectionStart, editor.selectionEnd, editor.selectionDirection, document.activeElement === editor, appState.dirty,
+  ]), [2, 4, 'backward', true, false]);
+  await page.evaluate(() => { editor.scrollTop = 0; });
+  await page.waitForFunction(() => editor.scrollTop === 0 && previewPane.scrollTop >= previewPane.scrollHeight - previewPane.clientHeight - 1);
+  await page.mouse.wheel(0, -9000);
+  await page.waitForFunction(() => previewPane.scrollTop === 0);
   await page.evaluate(async () => {
     editor.scrollTop = 100;
     previewPane.scrollTop = 100;
@@ -68,7 +84,7 @@ const path = require('node:path');
   const outlineBounds = await page.locator('#outline').boundingBox();
   const previewBounds = await page.locator('#previewPane').boundingBox();
   assert.ok(outlineBounds.x >= previewBounds.x + previewBounds.width - 1);
-  assert.equal(await page.locator('#outline button').count(), 2);
+  assert.equal(await page.locator('#outline button').count(), 3);
   await page.locator('#outline button').last().click();
   assert.ok(await page.locator('#previewPane').evaluate(el => el.scrollTop) > 0);
   await page.setViewportSize({ width: 820, height: 560 });
@@ -85,7 +101,7 @@ const path = require('node:path');
   await menuClick('#editModeBtn');
   assert.equal(await page.locator('#editorPane').isVisible(), true);
   await menuClick('#syntaxBtn');
-  assert.equal(await page.locator('#editor').inputValue(), '# 标题\nneedle NEEDLE\n' + '正文\n'.repeat(100) + '## 末尾\nneedle');
+  assert.equal(await page.locator('#editor').inputValue(), sample);
   for (const [source, expected] of [
     ['1. 项目', '1. 项目\n2. '], ['- 项目', '- 项目\n- '],
     ['    + 项目', '    + 项目\n    + '], ['- [x] 完成', '- [x] 完成\n- [ ] '],
@@ -121,6 +137,38 @@ const path = require('node:path');
   await page.locator('#editor').press('Control+v');
   await page.waitForFunction(() => editor.value.includes('普通粘贴'));
   assert.equal(await page.locator('#editor').inputValue(), '原文普通粘贴');
+  const field = page.locator('#editor');
+  await field.fill('Intro');
+  await field.press('Control+End');
+  await menuClick('#tableBtn');
+  for (const key of ['A', 'Tab', 'B', 'Enter', '1', 'Tab', '2', 'Enter', '4', 'Shift+Tab', '3']) {
+    await page.keyboard.press(key);
+  }
+  const grid = 'Intro\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |';
+  assert.equal(await field.inputValue(), grid);
+  // Right-click cell "2" with the caret elsewhere, as in normal mouse use.
+  const cell = await field.evaluate(el => {
+    const style = getComputedStyle(el);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = style.font;
+    return { x: parseFloat(style.paddingLeft) + ctx.measureText('| 1 | ').width + 2,
+      y: parseFloat(style.paddingTop) + 4.5 * parseFloat(style.lineHeight) };
+  });
+  for (const [action, expected] of [
+    ['col-before', 'Intro\n\n| A |  | B |\n| --- | --- | --- |\n| 1 |  | 2 |\n| 3 |  | 4 |'],
+    ['row-before', grid.replace('| 1 |', '|  |  |\n| 1 |')],
+    ['delete-row', grid.replace('| 1 | 2 |\n', '')],
+    ['delete-col', 'Intro\n\n| A |\n| --- |\n| 1 |\n| 3 |'],
+  ]) {
+    await field.press('Control+Home');
+    await field.click({ button: 'right', position: cell });
+    await page.locator('#tableMenu [data-action="' + action + '"]').click();
+    assert.equal(await field.inputValue(), expected);
+    await field.press('Control+z');
+    assert.equal(await field.inputValue(), grid);
+  }
+  await menuClick('#syntaxBtn');
+  assert.match(await page.locator('#syntaxPane').innerText(), /右键单元格/);
   assert.deepEqual(errors, []);
   await page.evaluate(() => { window.print = () => { window.printCalled = true; }; });
   await menuClick('#printBtn');
@@ -133,5 +181,5 @@ const path = require('node:path');
   const pdf = await page.pdf();
   assert.ok(pdf.length > 1000);
   await browser.close();
-  console.log('PASS: search/count/wrap/scroll, reader highlights, splitter drag, outline jump, narrow layout, unchanged document');
+  console.log('PASS: navigation, heading follow, table entry, cell context actions and undo, syntax reference, images and print');
 })().catch(error => { console.error(error); process.exitCode = 1; });

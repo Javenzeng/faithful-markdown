@@ -50,6 +50,13 @@ class DocumentStoreTests(unittest.TestCase):
 
 
 class RenderingTests(unittest.TestCase):
+    def test_document_headings_carry_source_positions(self):
+        source = "# 重复\n\n😀\n\n```\n## 示例\n```\n\n> # 引用\n\n## **重复**\n\n另一节\n======\n"
+        html = render_markdown(source, None)
+        for start in (0, source.index("## **"), source.index("另一节")):
+            self.assertIn(f'id="source-{start}"', html)
+        self.assertEqual(html.count('id="source-'), 3)
+
     def test_raw_html_is_escaped(self):
         html = render_markdown('<img src=x onerror="alert(1)">', None)
         self.assertIn("&lt;img", html)

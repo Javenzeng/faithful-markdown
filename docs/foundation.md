@@ -8,6 +8,10 @@ Released product: local Markdown reading, focused editing and limited sharing/pr
 
 Editor text is the current editable content. Preview, heading outline and search results are projections. Syntax examples are static, read-only help and never replace the current document.
 
+In split view, scrolling the preview into a new document section scrolls the editor to its top-level Markdown heading (of any heading level). The renderer supplies the source position. Following changes only the editor's vertical scroll position; focus, selection and document contents belong to the editor.
+
+Table actions edit the current pipe table in the textarea. Tab navigates cells and extends the header, Enter moves down or adds a row, and the cell context menu inserts or deletes rows and columns. Each structural action uses one native undo step. Cell navigation preserves source formatting.
+
 Window order: editor → preview → outline → syntax. Editor and preview are independently toggled, with at least one visible. Outline follows preview visibility. Syntax defaults closed. Adjacent visible panes resize in the current window; no layout persistence. Existing colors, buttons and separator primitives are retained.
 
 List continuation applies only to unmodified Enter at an unselected list-line end outside fenced code. Preserve indentation and bullet style, increment numeric markers, reset new tasks to unchecked; an empty list item removes its marker. Shift+Enter and IME composition keep native behavior. Changes flow through the existing input/dirty/render path and native undo; save semantics remain unchanged.

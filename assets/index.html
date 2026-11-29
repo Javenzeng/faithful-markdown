@@ -42,6 +42,7 @@
     .menu[open] summary, .menu summary:hover { background: var(--accent-soft); }
     .menuItems { position: absolute; top: calc(100% + 6px); left: 0; z-index: 10; width: 240px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #0002; }
     .menuItems button { display: flex; align-items: center; width: 100%; border: 0; border-radius: 4px; text-align: left; padding: 8px 10px; }
+    #tableMenu { position: fixed; inset: auto; margin: 0; width: max-content; }
     .menuItems kbd { margin-left: auto; color: var(--muted); font: inherit; font-size: 12px; }
     .menuItems hr { border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
     .menuItems .mode::before, #outlineBtn::before { content: ''; width: 20px; flex-shrink: 0; }
@@ -144,6 +145,7 @@
     <details class="menu"><summary>文件</summary><div class="menuItems">
       <button id="saveAsBtn">另存为<kbd>Ctrl+Shift+S</kbd></button>
       <button id="imageBtn">插入图片</button>
+      <button id="tableBtn">插入表格</button>
       <hr>
       <button id="printBtn">打印／另存为 PDF</button>
     </div></details>
@@ -185,6 +187,9 @@
     <p>子级在行首加四个空格。每层独立编号，不自动生成 1.1.1。</p>
     <h3>链接</h3><pre>[显示文字](https://example.com)</pre>
     <p>列表行末按 Enter 续写；空项再按 Enter 结束。Shift+Enter 普通换行。Ctrl+Z 撤销。</p>
+    <h3>表格</h3><pre>| 页码 | 本页要点 |\n| --- | --- |\n| P01 | 开场 |</pre>
+    <p>文件 → 插入表格。输入表头，用 Tab 换格；在表头最后一格按 Tab 加一列。按 Enter 开始填第一行。</p>
+    <p>正文用 Tab / Shift+Tab 前后换格，Enter 到下一行同一列；在末行按 Enter 加一行。右键单元格可插入或删除行、列。Ctrl+Z 撤销。格内的竖线写作 <code>\|</code>。</p>
   </aside>
   </div>
 
@@ -195,6 +200,13 @@
     <span id="readOnlyIndicator" hidden>Read Only</span>
     <span id="message"></span>
   </div>
+</div>
+
+<div id="tableMenu" class="menuItems" popover aria-label="表格操作">
+  <button data-action="row-before">在上方插入行</button>
+  <button data-action="col-before">在左侧插入列</button>
+  <button data-action="delete-row">删除本行</button>
+  <button data-action="delete-col">删除本列</button>
 </div>
 
 <script>
@@ -236,9 +248,38 @@
   let matches = [];
   let matchIndex = -1;
 
-  function buildOutline() {
+  let sectionHeadings = [];
+  let outlineSource = '';
+  let followedHeading = null;
+
+  function readingHeading() {
+    if (previewPane.scrollTop <= 0) return null;
+    if (previewPane.scrollTop + previewPane.clientHeight >= previewPane.scrollHeight - 1) return sectionHeadings.at(-1);
+    const top = previewPane.getBoundingClientRect().top + 1;
+    return sectionHeadings.findLast(heading => heading.getBoundingClientRect().top <= top) ?? null;
+  }
+
+  function followReadingHeading() {
+    if (editorPane.hidden || previewPane.hidden || !sectionHeadings.length) return;
+    const heading = readingHeading();
+    if (heading === followedHeading || editor.value !== outlineSource) return;
+    followedHeading = heading;
+    if (heading) {
+      // Parser positions count Unicode code points, including characters outside the BMP.
+      const prefix = Array.from(outlineSource).slice(0, Number(heading.id.slice(7))).join('');
+      scrollEditorTo(prefix, parseFloat(getComputedStyle(editor).paddingTop));
+    } else {
+      editor.scrollTop = 0;
+    }
+  }
+  previewPane.addEventListener('scroll', followReadingHeading);
+
+  function buildOutline(source) {
     outline.replaceChildren();
+    sectionHeadings = [];
+    outlineSource = source;
     preview.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach((heading) => {
+      if (heading.id.startsWith('source-')) sectionHeadings.push(heading);
       const button = document.createElement('button');
       button.textContent = heading.textContent;
       button.style.paddingLeft = `${8 + (Number(heading.tagName[1]) - 1) * 12}px`;
@@ -247,6 +288,7 @@
       });
       outline.append(button);
     });
+    followedHeading = readingHeading();
     if (!outline.children.length) {
       const empty = document.createElement('p');
       empty.textContent = '当前文档没有标题';
@@ -291,6 +333,20 @@
     document.getElementById('findPrev').disabled = document.getElementById('findNext').disabled = !matches.length;
   }
 
+  function scrollEditorTo(prefix, inset) {
+    // A mirror measures wrapped lines using the textarea's actual typography.
+    const mirror = document.createElement('div');
+    const style = getComputedStyle(editor);
+    mirror.style.cssText = `position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;width:${editor.clientWidth}px;font:${style.font};padding:${style.padding};tab-size:${style.tabSize}`;
+    mirror.textContent = prefix;
+    const caret = document.createElement('span');
+    caret.textContent = '\u200b';
+    mirror.append(caret);
+    document.body.append(mirror);
+    editor.scrollTop = Math.max(0, caret.offsetTop - inset);
+    mirror.remove();
+  }
+
   function moveMatch(direction) {
     if (!matches.length) return;
     if (matchIndex >= 0 && matches[matchIndex] instanceof Element) matches[matchIndex].classList.remove('current');
@@ -299,17 +355,7 @@
     if (typeof match === 'number') {
       editor.focus();
       editor.setSelectionRange(match, match + findInput.value.length);
-      // A mirror measures wrapped lines using the textarea's actual typography.
-      const mirror = document.createElement('div');
-      const style = getComputedStyle(editor);
-      mirror.style.cssText = `position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;width:${editor.clientWidth}px;font:${style.font};padding:${style.padding};tab-size:${style.tabSize}`;
-      mirror.textContent = editor.value.slice(0, match);
-      const caret = document.createElement('span');
-      caret.textContent = '\u200b';
-      mirror.append(caret);
-      document.body.append(mirror);
-      editor.scrollTop = Math.max(0, caret.offsetTop - editor.clientHeight / 2);
-      mirror.remove();
+      scrollEditorTo(editor.value.slice(0, match), editor.clientHeight / 2);
     } else {
       match.classList.add('current');
       match.scrollIntoView({ block: 'center' });
@@ -433,7 +479,8 @@
 
   async function renderPreview() {
     const token = ++window.appState.renderToken;
-    const result = await window.pywebview.api.render(editor.value);
+    const source = editor.value;
+    const result = await window.pywebview.api.render(source);
     if (token !== window.appState.renderToken) return;
     if (!result.ok) {
       setMessage(result.error || '渲染失败', true);
@@ -441,7 +488,7 @@
     }
     preview.innerHTML = result.html;
     wirePreviewLinks();
-    buildOutline();
+    buildOutline(source);
     updateSearch();
   }
 
@@ -511,14 +558,10 @@
     if (!pane.hidden && other.hidden) { setMessage('编辑和阅读至少保留一个区域。'); return; }
     pane.hidden = !pane.hidden;
     refreshPanes();
+    if (pane === editorPane && !pane.hidden) followReadingHeading();
   }
 
-  editor.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || editor.readOnly || editor.selectionStart !== editor.selectionEnd) return;
-    const position = editor.selectionStart;
-    if (position < editor.value.length && editor.value[position] !== '\n') return;
-    const lineStart = editor.value.lastIndexOf('\n', position - 1) + 1;
-    const before = editor.value.slice(0, lineStart);
+  function insideFence(before) {
     let fence = null;
     for (const line of before.split('\n')) {
       const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
@@ -526,7 +569,15 @@
       if (!fence) fence = match[1];
       else if (match[1][0] === fence[0] && match[1].length >= fence.length && !match[2].trim()) fence = null;
     }
-    if (fence) return;
+    return Boolean(fence);
+  }
+
+  editor.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || editor.readOnly || editor.selectionStart !== editor.selectionEnd) return;
+    const position = editor.selectionStart;
+    if (position < editor.value.length && editor.value[position] !== '\n') return;
+    const lineStart = editor.value.lastIndexOf('\n', position - 1) + 1;
+    if (insideFence(editor.value.slice(0, lineStart))) return;
     const line = editor.value.slice(lineStart, position);
     const match = line.match(/^(\s*)([-+*]|\d{1,9}[.)])([ \t]+)(?:\[([ xX])\]([ \t]+))?(.*)$/);
     if (!match) return;
@@ -544,6 +595,143 @@
   });
 
   let renderTimer = null;
+  const tableMenu = document.getElementById('tableMenu');
+
+  function tableRow(line) {
+    if (!line || /^( {4}|\t)/.test(line)) return null;
+    const cells = line.split(/(?<=(?:^|[^\\])(?:\\\\)*)\|/);
+    if (cells.length < 2) return null;
+    const left = cells[0].trim() ? '' : cells.shift() + '|';
+    const right = cells.length && !cells.at(-1).trim() ? '|' + cells.pop() : '';
+    return cells.length ? { left, cells, right } : null;
+  }
+  const rowText = row => row.left + row.cells.join('|') + row.right;
+
+  function currentTable() {
+    const text = editor.value, pos = editor.selectionStart;
+    const lines = text.split('\n');
+    const line = text.slice(0, pos).split('\n').length - 1;
+    const current = tableRow(lines[line]);
+    if (!current) return null;
+    let divider = Math.min(line + 1, lines.length - 1);
+    for (; divider > 0; divider--) {
+      const row = tableRow(lines[divider]);
+      if (row && row.cells.every(cell => /^\s*:?-+:?\s*$/.test(cell))) break;
+      if (!row && divider <= line) return null;
+    }
+    if (!divider || divider === line) return null;
+    const first = divider - 1, header = tableRow(lines[first]);
+    if (!header || header.cells.length !== tableRow(lines[divider]).cells.length) return null;
+    const start = first ? lines.slice(0, first).join('\n').length + 1 : 0;
+    if (insideFence(text.slice(0, start))) return null;
+    const rows = [header, tableRow(lines[divider])];
+    for (let n = divider + 1; n < lines.length; n++) {
+      const row = tableRow(lines[n]);
+      if (!row || row.cells.length !== header.cells.length || Boolean(row.left) !== Boolean(header.left) || Boolean(row.right) !== Boolean(header.right)) break;
+      rows.push(row);
+    }
+    const r = line - first;
+    if (r < 0 || r >= rows.length) return null;
+    let columnEnd = text.lastIndexOf('\n', pos - 1) + 1 + current.left.length;
+    let c = 0;
+    for (; c < current.cells.length - 1; c++) {
+      columnEnd += current.cells[c].length;
+      if (pos <= columnEnd) break;
+      columnEnd++;
+    }
+    const end = start + rows.map(rowText).join('\n').length;
+    return { rows, start, end, r, c };
+  }
+
+  function replaceEditorRange(start, end, value) {
+    editor.focus();
+    editor.setSelectionRange(start, end);
+    return document.execCommand(value ? 'insertText' : 'delete', false, value);
+  }
+
+  function tableAction(table, action) {
+    const { rows, start, end } = table;
+    let { r, c } = table;
+    const columns = rows[0].cells.length;
+    const blankRow = () => ({ ...rows[0], cells: Array(columns).fill('  ') });
+    let changed = true;
+    if (action === 'next' && c + 1 < columns) { c++; changed = false; }
+    else if (action === 'prev') {
+      if (!c && !r) return false;
+      if (c) c--; else { r = r === 2 ? 0 : r - 1; c = columns - 1; }
+      changed = false;
+    } else if (action === 'col-before' || (action === 'next' && !r)) {
+      if (action === 'next') c++;
+      rows.forEach((row, i) => row.cells.splice(c, 0, i === 1 ? ' --- ' : '  '));
+    } else if (action === 'down' || action === 'next') {
+      if (!r || action === 'next') c = 0;
+      r = r ? r + 1 : 2;
+      if (r === rows.length) rows.push(blankRow()); else changed = false;
+    } else if (action === 'row-before') {
+      if (r) rows.splice(r, 0, blankRow());
+      else { rows.splice(2, 0, rows[0]); rows[0] = blankRow(); }
+    } else if (action === 'delete-row') {
+      if (!r && rows.length > 2) rows[0] = rows.splice(2, 1)[0];
+      else if (!r) rows.length = 0;
+      else { rows.splice(r, 1); r = Math.min(r, rows.length - 1); if (r === 1) r = 0; }
+    } else if (action === 'delete-col') {
+      if (columns === 1) rows.length = 0;
+      else rows.forEach(row => row.cells.splice(c, 1));
+      c = Math.min(c, columns - 2);
+    }
+    // Empty edge cells and one-column tables need explicit outer pipes.
+    if (changed) {
+      for (const row of rows) { row.left ||= '|'; row.right ||= '|'; }
+      if (!replaceEditorRange(start, end, rows.map(rowText).join('\n'))) return false;
+    }
+    if (rows.length) {
+      const row = rows[r], cell = row.cells[c];
+      const precedingRows = rows.slice(0, r).reduce((sum, item) => sum + rowText(item).length + 1, 0);
+      const precedingCells = row.cells.slice(0, c).reduce((sum, item) => sum + item.length + 1, 0);
+      const offset = start + precedingRows + row.left.length + precedingCells;
+      const leading = cell.trim() ? cell.length - cell.trimStart().length : Math.min(1, cell.length);
+      editor.focus();
+      editor.setSelectionRange(offset + leading, offset + leading + cell.trim().length);
+    }
+    return true;
+  }
+
+  const tableBtn = document.getElementById('tableBtn');
+  tableBtn.onclick = () => {
+    if (editor.readOnly) return;
+    if (editorPane.hidden) { editorPane.hidden = false; refreshPanes(); }
+    const text = editor.value;
+    const newline = text.indexOf('\n', editor.selectionEnd);
+    const at = newline < 0 ? text.length : newline;
+    if (insideFence(text.slice(0, at))) { setMessage('请在代码块外插入表格。'); return; }
+    const before = text.slice(0, at);
+    const gap = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+    const after = text.slice(at);
+    if (replaceEditorRange(at, at, gap + '|  |\n| --- |' + (after && !after.startsWith('\n\n') ? '\n' : ''))) {
+      editor.setSelectionRange(at + gap.length + 2, at + gap.length + 2);
+    }
+  };
+  editor.addEventListener('keydown', event => {
+    if (editor.readOnly || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.key !== 'Tab' && (event.key !== 'Enter' || event.shiftKey)) return;
+    const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+    if (selected.includes('\n') || tableRow(selected)) return;
+    const table = currentTable();
+    if (table && tableAction(table, event.key === 'Enter' ? 'down' : event.shiftKey ? 'prev' : 'next')) event.preventDefault();
+  });
+  editor.addEventListener('contextmenu', event => {
+    if (editor.readOnly || !currentTable()) return;
+    event.preventDefault();
+    tableMenu.showPopover();
+    tableMenu.style.left = Math.max(0, Math.min(event.clientX, innerWidth - tableMenu.offsetWidth)) + 'px';
+    tableMenu.style.top = Math.max(0, Math.min(event.clientY, innerHeight - tableMenu.offsetHeight)) + 'px';
+  });
+  tableMenu.addEventListener('click', event => {
+    const action = event.target.dataset.action;
+    tableMenu.hidePopover();
+    const table = currentTable();
+    if (action && table && !editor.readOnly) tableAction(table, action);
+  });
   let imageBusy = false;
   async function insertImage(fromClipboard = false) {
     if (editor.readOnly || imageBusy) return;
@@ -578,13 +766,14 @@
     const button = document.getElementById('printBtn');
     button.disabled = true;
     try {
-      const result = await window.pywebview.api.render(editor.value);
+      const source = editor.value;
+      const result = await window.pywebview.api.render(source);
       if (!result.ok) { setMessage(result.error || '无法生成打印内容', true); return; }
       ++window.appState.renderToken;
       clearTimeout(renderTimer);
       preview.innerHTML = result.html;
       wirePreviewLinks();
-      buildOutline();
+      buildOutline(source);
       await Promise.all(Array.from(preview.querySelectorAll('img'), image => image.decode().catch(() => {})));
       window.print();
     } finally { button.disabled = false; }
