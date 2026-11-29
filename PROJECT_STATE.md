@@ -3,15 +3,15 @@
 ## 版本与事实
 
 - 产品：Faithful Markdown；RELEASED；GitHub Javenzeng/faithful-markdown，main。
-- 最新发布：v2.14，https://github.com/Javenzeng/faithful-markdown/releases/tag/v2.14 。
-- 发布源码：24dce366312bfdd1d1a9c5bf4190b1919d85862e；远端 tag 已核对。
-- 本地 EXE：D:\Projects\faithful-markdown\releases\v2.14\FaithfulMarkdown.exe。
-- 产物：13,369,246 bytes；SHA-256 493849CCCB757DF95FD135CC2D5AAC4FFE2AA4BDA19EB12A91BC5375961A0281；已与 GitHub 公开资产核对。
-- 最新验证：32 项 Python 测试、Edge 模拟 bridge 交互测试和隔离构建通过。自动操作打包版打开临时 Markdown、拖动编辑区滚动条与滚动阅读区双向跟随标题并保留选区、从编辑菜单录入与预览表格、插列、撤销、保存并回读内容，均通过。Human 打包版体验待反馈。
+- 最新发布：v2.14.1，https://github.com/Javenzeng/faithful-markdown/releases/tag/v2.14.1 。
+- 发布源码：646f3593728b55599e2d9cea9559eb49b1713693；远端 tag 已核对。
+- 本地 EXE：D:\Projects\faithful-markdown\releases\v2.14.1\FaithfulMarkdown.exe。
+- 产物：13,368,884 bytes；SHA-256 19AEE30A2398EFF8CC93FD1509BF413D86BF9C44E117C7F740553B530962F41F；已与 GitHub 公开资产核对。
+- 最新验证：32 项 Python 测试、Edge 模拟 bridge 交互测试和隔离构建通过。自动操作打包版打开临时 Markdown、验证分隔行末尾回车进入正文、第三列中文录入、末行续行、撤销、保存回读及新表自带空白正文行，均通过。Human 打包版体验待反馈。
 
 ## 当前方向与授权
 
-已完成本次发布授权。稳定使用 v2.14，收集分屏阅读与表格编辑反馈。
+已发布 v2.14.1 表格续行修复，等待实际使用反馈。
 
 目录归并：旧目录 44 个文件中，31 个已由当前仓库或可达 Git 历史保存并清理；13 个独有历史文件（含两个旧 EXE）迁入本机 records/local-history/，不进入 Git、不作为当前指令或构建入口。旧目录已无文件，空目录因同步盘权限错误及自动审批策略拒绝未删。
 

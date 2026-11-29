@@ -20,6 +20,7 @@
 - v2.12：紧凑菜单，records/TOOLBAR_2026-10-28.md。
 - v2.13：按标题单向跟随、键盘建表、行列增删及语法参考；[发布页](https://github.com/Javenzeng/faithful-markdown/releases/tag/v2.13)。
 - v2.14：分屏双向标题跟随，插图和表格移入编辑菜单；[发布页](https://github.com/Javenzeng/faithful-markdown/releases/tag/v2.14)。
+- v2.14.1：修复表格分隔行末尾回车，新表预置首行正文；[发布页](https://github.com/Javenzeng/faithful-markdown/releases/tag/v2.14.1)。
 
 ## 长期边界
 
