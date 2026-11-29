@@ -1,5 +1,9 @@
 # Operational lessons
 
+## 2026-11-29 — 隔离构建回退到旧版 pythonnet
+
+- v2.13 首次安装依赖时 pip 回退到 pythonnet 2.5.2，随后 NuGet 自更新失败。已验证本机 Python 3.13 x64 可使用 pythonnet 3.2.1、clr_loader 0.3.1、cffi 2.1.1 的 wheel。仅在再次出现相同回退时，先确认对应 wheel 可获取，再用临时 PIP_FIND_LINKS 和这三个包的 PIP_ONLY_BINARY 运行原隔离构建。解释器或依赖版本变化时重新核对。
+
 ## 2026-10-09 — GitHub 网络与系统代理
 
 - 来源：Human 转述后，本项目多次单次 Git 代理推送成功。2026-10-18 代理端口未监听时上传失败，改走直连后成功；不能永久固定代理。

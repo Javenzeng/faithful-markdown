@@ -3,16 +3,15 @@
 ## 版本与事实
 
 - 产品：Faithful Markdown；RELEASED；GitHub Javenzeng/faithful-markdown，main。
-- 最新发布：v2.12，https://github.com/Javenzeng/faithful-markdown/releases/tag/v2.12 。
-- 发布源码：057f5176851c6155a86eca676b1c237c7627c1bc；后续治理提交不改变该产物。
-- 本地 EXE：D:\Projects\faithful-markdown\releases\v2.12\FaithfulMarkdown.exe（仅此工作机路径；其他环境从 Release 下载）。
-- 产物：13,345,708 bytes；SHA-256 4799D844FFAFF167D466CB2D8C68948815FD6E7161ED33FF89A999F8013F525B；发布时已核对远端资产。
-- 最新验证：31 项 Python 测试、模拟 bridge 的 Edge UI smoke、隔离构建通过；不是 GitHub CI 或 Human 打包版验收。
-- v2.12 将已有操作收进文件/视图/设置，仅打开/保存常驻；无新增运行时依赖。
+- 最新发布：v2.13，https://github.com/Javenzeng/faithful-markdown/releases/tag/v2.13 。
+- 发布源码：0c0412239a2ab1569af92239a619e0c1749c4f50；远端 tag 已核对。
+- 本地 EXE：D:\Projects\faithful-markdown\releases\v2.13\FaithfulMarkdown.exe。
+- 产物：13,367,090 bytes；SHA-256 3481E9BF7C1E179D6CE0AF9D9C67AFA3CA1EBE4D0F53F36033EB5DAB4ACF1613；已与 GitHub 公开资产核对。
+- 最新验证：32 项 Python 测试、Edge 模拟 bridge 交互测试和隔离构建通过。自动操作打包版打开临时 Markdown、按标题滚动并保留选区、录入与预览表格、插列、撤销、保存并回读内容，均通过。Human 打包版体验待反馈。
 
 ## 当前方向与授权
 
-Human 已授权实现并发布 v2.13：分屏阅读按标题单向跟随，表格键盘录入、行列增删及语法参考。表格和标题跟随的 Edge 分屏交互测试已通过。
+已完成本次发布授权。稳定使用 v2.13，收集分屏阅读与表格编辑反馈。
 
 目录归并：旧目录 44 个文件中，31 个已由当前仓库或可达 Git 历史保存并清理；13 个独有历史文件（含两个旧 EXE）迁入本机 records/local-history/，不进入 Git、不作为当前指令或构建入口。旧目录已无文件，空目录因同步盘权限错误及自动审批策略拒绝未删。
 
@@ -30,4 +29,4 @@ Human 已确认将应用项目目录指向 D:\Projects\faithful-markdown。旧 s
 
 ## 接手下一步
 
-核对 v2.13 发布产物后等待实际阅读与表格编辑反馈。
+等待真实使用反馈。

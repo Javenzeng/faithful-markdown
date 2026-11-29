@@ -18,6 +18,7 @@
 - v2.10：本地图片/截图粘贴与相对引用，records/IMAGE_INSERTION_2026-10-16.md。
 - v2.11：系统打印/PDF，records/PRINT_PDF_2026-10-18.md。
 - v2.12：紧凑菜单，records/TOOLBAR_2026-10-28.md。
+- v2.13：按标题单向跟随、键盘建表、行列增删及语法参考；[发布页](https://github.com/Javenzeng/faithful-markdown/releases/tag/v2.13)。
 
 ## 长期边界
 
