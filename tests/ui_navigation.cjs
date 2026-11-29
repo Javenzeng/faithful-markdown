@@ -15,6 +15,9 @@ const path = require('node:path');
     assert.equal(await page.locator('.menu[open]').count(), 0);
   }
   assert.equal(await page.locator('#toolbar > button').count(), 2);
+  assert.deepEqual(await page.locator('.menu summary').allTextContents(), ['文件', '编辑', '视图', '设置']);
+  assert.equal(await page.locator('.menu').first().locator('hr').count(), 0);
+  assert.deepEqual(await page.locator('.menu').nth(1).locator('button').allTextContents(), ['插入图片', '插入表格']);
   await page.getByText('视图', { exact: true }).click();
   await page.getByText('设置', { exact: true }).click();
   await page.waitForFunction(() => document.querySelectorAll('.menu[open]').length === 1);
@@ -48,10 +51,18 @@ const path = require('node:path');
   assert.deepEqual(await page.evaluate(() => [
     editor.selectionStart, editor.selectionEnd, editor.selectionDirection, document.activeElement === editor, appState.dirty,
   ]), [2, 4, 'backward', true, false]);
-  await page.evaluate(() => { editor.scrollTop = 0; });
-  await page.waitForFunction(() => editor.scrollTop === 0 && previewPane.scrollTop >= previewPane.scrollHeight - previewPane.clientHeight - 1);
+  // Move partway into the middle section. The preview's scroll event must
+  // not snap the editor back to the start of the section.
+  const dragTop = await page.evaluate(() => {
+    editor.scrollTop = 58 * parseFloat(getComputedStyle(editor).lineHeight);
+    return editor.scrollTop;
+  });
+  await page.waitForFunction(() => Math.abs(preview.querySelector('h2').getBoundingClientRect().top - previewPane.getBoundingClientRect().top) < 2);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.deepEqual(await page.evaluate(() => [editor.scrollTop, editor.selectionStart, editor.selectionEnd, editor.selectionDirection]), [dragTop, 2, 4, 'backward']);
+  await page.locator('#editor').hover();
   await page.mouse.wheel(0, -9000);
-  await page.waitForFunction(() => previewPane.scrollTop === 0);
+  await page.waitForFunction(() => previewPane.scrollTop === 0 && editor.scrollTop === 0);
   await page.evaluate(async () => {
     editor.scrollTop = 100;
     previewPane.scrollTop = 100;

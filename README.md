@@ -10,7 +10,7 @@ Core workflow: `Open -> Review -> Fix -> Save -> Close`
 
 ## Images
 
-Use 插入图片 or copy one image file / a screenshot and press Ctrl+V in the editor. Supported formats: PNG, JPEG, GIF, WebP, BMP, up to 12 MB per image. Screenshots are saved as PNG. Save an unnamed document first (after saving, paste the image again).
+Use 编辑 → 插入图片 or copy one image file / a screenshot and press Ctrl+V in the editor. Supported formats: PNG, JPEG, GIF, WebP, BMP, up to 12 MB per image. Screenshots are saved as PNG. Save an unnamed document first (after saving, paste the image again).
 
 Images are copied into `<document name>.assets` beside the Markdown file and referenced with relative paths. Move the Markdown file together with that folder. Undo removes the reference but retains the image file. Save As does not relocate existing image folders; move/copy them with the document when changing directories.
 
@@ -20,13 +20,13 @@ File → 打印／另存为 PDF prints the current rendered document, including 
 
 ## Document navigation
 
-The toolbar keeps Open and Save visible. File contains Save As, image and table insertion, and Print/PDF; View contains pane toggles, outline, syntax help and Find; Settings contains Windows registration.
+The toolbar keeps Open and Save visible. File contains Save As and Print/PDF. Edit contains image and table insertion. View contains pane toggles, outline, syntax help and Find; Settings contains Windows registration.
 
 - `Ctrl+F` opens case-insensitive text search. Enter / Shift+Enter or the arrow buttons move between matches; Escape closes search. Editing mode searches the Markdown source; reading mode searches rendered text within each text node.
 - Toggle 编辑, 阅读 and 语法 independently; at least editor or reading remains visible. Drag separators between visible panes to resize, or focus them and use Left / Right. Layout changes apply only to this window.
 - View → 目录 opens a heading outline to the right of reading; hiding reading hides the outline. The read-only syntax reference opens at the far right and never replaces the document.
-- In split view, scrolling into a new section on the right brings its heading into view on the left, preserving the caret and selection.
-- File → 插入表格 starts a pipe table. Tab across the header to add columns, then press Enter to start the body. Tab / Shift+Tab move between cells; Enter moves down the same column and adds a row at the bottom. Right-click a cell to insert or delete a row or column. Ctrl+Z undoes each structural edit.
+- In split view, scrolling either pane into a new section brings the same heading into view in the other pane, preserving the caret and selection.
+- 编辑 → 插入表格 starts a pipe table. Tab across the header to add columns, then press Enter to start the body. Tab / Shift+Tab move between cells; Enter moves down the same column and adds a row at the bottom. Right-click a cell to insert or delete a row or column. Ctrl+Z undoes each structural edit.
 - At the end of a list item, Enter continues bullets, numbers or unchecked tasks while retaining indentation. Enter on an empty item ends it. Shift+Enter inserts a plain newline; fenced code and IME confirmation are not continued. Ctrl+Z undoes the insertion. Indent nested lists with four spaces; each level numbers independently.
 - Pane visibility/width and search affect only the current window. List continuation edits the document and can be undone; layout preferences are not persisted.
 

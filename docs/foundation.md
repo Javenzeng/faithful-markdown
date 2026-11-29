@@ -1,6 +1,6 @@
 # Current UI foundation
 
-Toolbar: File / View / Settings menus group existing actions; Open / Save remain visible. Native details/summary controls support keyboard focus. Only one menu stays open; selection, outside click and Escape close menus. No new features, persistence, editor styling or document-state changes.
+Toolbar: File / Edit / View / Settings menus group existing actions. File contains Save As and Print/PDF, and Edit contains image and table insertion; Open / Save remain visible. Native details/summary controls support keyboard focus. Only one menu stays open; selection, outside click and Escape close menus. No new features, persistence, editor styling or document-state changes.
 
 Image insertion: DocumentStore.current_path owns the destination. Selected images and clipboard file/image data are copied to `<document stem>.assets/` with generated names and URL-encoded relative Markdown references. PNG/JPEG/GIF/WebP/BMP only; 12 MB follows the existing local-preview limit. Clipboard images become PNG. Unsaved documents must be saved first. Undo removes the reference only; no automatic asset deletion or Save As asset relocation. Windows clipboard access uses the existing pythonnet/WinForms runtime in an STA worker.
 
@@ -8,7 +8,7 @@ Released product: local Markdown reading, focused editing and limited sharing/pr
 
 Editor text is the current editable content. Preview, heading outline and search results are projections. Syntax examples are static, read-only help and never replace the current document.
 
-In split view, scrolling the preview into a new document section scrolls the editor to its top-level Markdown heading (of any heading level). The renderer supplies the source position. Following changes only the editor's vertical scroll position; focus, selection and document contents belong to the editor.
+In split view, scrolling either pane into a new document section brings its heading into view in the other pane. The renderer supplies source positions, and the editor measures wrapped heading positions at its current width. The driving pane keeps its scroll position, focus and selection.
 
 Table actions edit the current pipe table in the textarea. Tab navigates cells and extends the header, Enter moves down or adds a row, and the cell context menu inserts or deletes rows and columns. Each structural action uses one native undo step. Cell navigation preserves source formatting.
 

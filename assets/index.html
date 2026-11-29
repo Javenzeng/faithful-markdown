@@ -144,10 +144,11 @@
   <div id="toolbar">
     <details class="menu"><summary>文件</summary><div class="menuItems">
       <button id="saveAsBtn">另存为<kbd>Ctrl+Shift+S</kbd></button>
+      <button id="printBtn">打印／另存为 PDF</button>
+    </div></details>
+    <details class="menu"><summary>编辑</summary><div class="menuItems">
       <button id="imageBtn">插入图片</button>
       <button id="tableBtn">插入表格</button>
-      <hr>
-      <button id="printBtn">打印／另存为 PDF</button>
     </div></details>
     <details class="menu"><summary>视图</summary><div class="menuItems">
       <button id="editModeBtn" class="mode active" aria-pressed="true">编辑区</button>
@@ -188,7 +189,7 @@
     <h3>链接</h3><pre>[显示文字](https://example.com)</pre>
     <p>列表行末按 Enter 续写；空项再按 Enter 结束。Shift+Enter 普通换行。Ctrl+Z 撤销。</p>
     <h3>表格</h3><pre>| 页码 | 本页要点 |\n| --- | --- |\n| P01 | 开场 |</pre>
-    <p>文件 → 插入表格。输入表头，用 Tab 换格；在表头最后一格按 Tab 加一列。按 Enter 开始填第一行。</p>
+    <p>编辑 → 插入表格。输入表头，用 Tab 换格；在表头最后一格按 Tab 加一列。按 Enter 开始填第一行。</p>
     <p>正文用 Tab / Shift+Tab 前后换格，Enter 到下一行同一列；在末行按 Enter 加一行。右键单元格可插入或删除行、列。Ctrl+Z 撤销。格内的竖线写作 <code>\|</code>。</p>
   </aside>
   </div>
@@ -252,27 +253,67 @@
   let outlineSource = '';
   let followedHeading = null;
 
-  function readingHeading() {
-    if (previewPane.scrollTop <= 0) return null;
-    if (previewPane.scrollTop + previewPane.clientHeight >= previewPane.scrollHeight - 1) return sectionHeadings.at(-1);
-    const top = previewPane.getBoundingClientRect().top + 1;
+  let headingTops = [];
+  let measuredWidth = 0;
+  let syncedPane = null, syncedTop = 0;
+
+  function measureEditorHeadings() {
+    if (editor.clientWidth === measuredWidth) return;
+    measuredWidth = editor.clientWidth;
+    const mirror = editorMirror();
+    // Mistune offsets count Unicode code points; DOM strings use UTF-16.
+    const chars = Array.from(outlineSource);
+    const offsets = sectionHeadings.map(heading => Number(heading.id.slice(7)));
+    mirror.append(chars.slice(0, offsets[0]).join(''));
+    const markers = offsets.map((offset, i) => {
+      const span = document.createElement('span');
+      span.textContent = chars.slice(offset, offsets[i + 1]).join('');
+      mirror.append(span);
+      return span;
+    });
+    document.body.append(mirror);
+    const padding = parseFloat(getComputedStyle(editor).paddingTop);
+    headingTops = markers.map(marker => Math.max(0, marker.offsetTop - padding));
+    mirror.remove();
+  }
+
+  function visibleHeading(pane) {
+    if (pane.scrollTop <= 0) return null;
+    if (pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 1) return sectionHeadings.at(-1);
+    const inset = pane.clientHeight * 0.1;
+    if (pane === editor) {
+      measureEditorHeadings();
+      return sectionHeadings.findLast((_, i) => headingTops[i] <= editor.scrollTop + inset) ?? null;
+    }
+    const top = pane.getBoundingClientRect().top + inset;
     return sectionHeadings.findLast(heading => heading.getBoundingClientRect().top <= top) ?? null;
   }
 
-  function followReadingHeading() {
-    if (editorPane.hidden || previewPane.hidden || !sectionHeadings.length) return;
-    const heading = readingHeading();
-    if (heading === followedHeading || editor.value !== outlineSource) return;
-    followedHeading = heading;
-    if (heading) {
-      // Parser positions count Unicode code points, including characters outside the BMP.
-      const prefix = Array.from(outlineSource).slice(0, Number(heading.id.slice(7))).join('');
-      scrollEditorTo(prefix, parseFloat(getComputedStyle(editor).paddingTop));
-    } else {
-      editor.scrollTop = 0;
+  function followHeading(from) {
+    if (from === syncedPane) {
+      syncedPane = null;
+      if (from.scrollTop === syncedTop) return;
     }
+    if (editorPane.hidden || previewPane.hidden || !sectionHeadings.length || editor.value !== outlineSource) return;
+    const heading = visibleHeading(from);
+    if (heading === followedHeading) return;
+    followedHeading = heading;
+    const to = from === editor ? previewPane : editor;
+    if (!heading) to.scrollTop = 0;
+    else if (to === editor) {
+      measureEditorHeadings();
+      editor.scrollTop = headingTops[sectionHeadings.indexOf(heading)];
+    } else {
+      heading.scrollIntoView({ block: 'start' });
+    }
+    // At the bottom the browser can clamp a jump before the requested heading.
+    // Ignore that exact scroll echo so it cannot pull the driving pane back.
+    syncedPane = to;
+    syncedTop = to.scrollTop;
   }
-  previewPane.addEventListener('scroll', followReadingHeading);
+  for (const pane of [editor, previewPane]) {
+    pane.addEventListener('scroll', () => followHeading(pane));
+  }
 
   function buildOutline(source) {
     outline.replaceChildren();
@@ -288,7 +329,9 @@
       });
       outline.append(button);
     });
-    followedHeading = readingHeading();
+    measuredWidth = 0;
+    syncedPane = null;
+    followedHeading = visibleHeading(previewPane);
     if (!outline.children.length) {
       const empty = document.createElement('p');
       empty.textContent = '当前文档没有标题';
@@ -333,11 +376,16 @@
     document.getElementById('findPrev').disabled = document.getElementById('findNext').disabled = !matches.length;
   }
 
-  function scrollEditorTo(prefix, inset) {
+  function editorMirror() {
     // A mirror measures wrapped lines using the textarea's actual typography.
     const mirror = document.createElement('div');
     const style = getComputedStyle(editor);
     mirror.style.cssText = `position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;width:${editor.clientWidth}px;font:${style.font};padding:${style.padding};tab-size:${style.tabSize}`;
+    return mirror;
+  }
+
+  function scrollEditorTo(prefix, inset) {
+    const mirror = editorMirror();
     mirror.textContent = prefix;
     const caret = document.createElement('span');
     caret.textContent = '\u200b';
@@ -558,7 +606,11 @@
     if (!pane.hidden && other.hidden) { setMessage('编辑和阅读至少保留一个区域。'); return; }
     pane.hidden = !pane.hidden;
     refreshPanes();
-    if (pane === editorPane && !pane.hidden) followReadingHeading();
+    if (!pane.hidden) {
+      syncedPane = null;
+      followedHeading = undefined;
+      followHeading(pane === editorPane ? previewPane : editor);
+    }
   }
 
   function insideFence(before) {
